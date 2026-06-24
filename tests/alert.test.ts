@@ -20,7 +20,7 @@ import {
   sendTerminalNotification,
   summarizeAgentEndMessages,
   wrapTmuxPassthroughSequence,
-} from "./alert"
+} from "../index.ts"
 
 describe("terminal notifications", () => {
   test("detects OSC 777 terminals", () => {

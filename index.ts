@@ -272,7 +272,7 @@ async function detectTerminalNotificationTarget(
     return directTarget
   }
 
-  if (!isTTY || !env.TMUX) {
+  if (!(isTTY && env.TMUX)) {
     return directTarget
   }
 
@@ -291,13 +291,13 @@ async function detectTerminalNotificationTarget(
   }
 }
 
-async function detectTmuxTerminalNotificationTransport(pi: ExtensionAPI): Promise<TerminalNotificationTransport | null> {
+async function detectTmuxTerminalNotificationTransport(
+  pi: ExtensionAPI,
+): Promise<TerminalNotificationTransport | null> {
   try {
-    const result = await pi.exec(
-      "tmux",
-      ["display-message", "-p", "#{client_termname}\n#{client_termtype}"],
-      { timeout: 1_000 },
-    )
+    const result = await pi.exec("tmux", ["display-message", "-p", "#{client_termname}\n#{client_termtype}"], {
+      timeout: 1_000,
+    })
 
     if (result.code !== 0) {
       return null
