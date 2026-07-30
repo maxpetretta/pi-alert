@@ -1,6 +1,6 @@
 import { platform } from "node:os"
 import { basename } from "node:path"
-import type { AgentEndEvent, ExtensionAPI, SessionStartEvent } from "@mariozechner/pi-coding-agent"
+import type { AgentEndEvent, ExtensionAPI, SessionStartEvent } from "@earendil-works/pi-coding-agent"
 
 const APP_NAME = "pi"
 const FALLBACK_MESSAGE = "Agent finished its turn"
