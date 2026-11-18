@@ -351,7 +351,7 @@ function detectTerminalNotificationTransportFromTerminalMetadata(metadata: {
   }
 
   const termProgram = metadata.termProgram?.toLowerCase()
-  if (termProgram === "iterm.app") {
+  if (termProgram === "iterm.app" || termProgram === "zed") {
     return "osc9"
   }
 
@@ -364,7 +364,7 @@ function detectTerminalNotificationTransportFromTerminalMetadata(metadata: {
     return "osc99"
   }
 
-  if (term.includes("iterm")) {
+  if (term.includes("iterm") || term.includes("zed")) {
     return "osc9"
   }
 
@@ -445,7 +445,7 @@ export function buildNotificationCommands(
           command: "osascript",
           args: [
             "-e",
-            `display notification "${escapeAppleScriptString(message)}" with title "${escapeAppleScriptString(title)}" sound name "Glass"`,
+            `display notification "${escapeAppleScriptString(message)}" with title "${escapeAppleScriptString(title)}"`,
           ],
         },
       ]

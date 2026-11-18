@@ -29,8 +29,9 @@ describe("terminal notifications", () => {
     expect(detectTerminalNotificationTransport({ TERM: "rxvt-unicode-256color" }, true)).toBe("osc777")
   })
 
-  test("detects iTerm2", () => {
+  test("detects iTerm2 and Zed", () => {
     expect(detectTerminalNotificationTransport({ TERM_PROGRAM: "iTerm.app" }, true)).toBe("osc9")
+    expect(detectTerminalNotificationTransport({ TERM_PROGRAM: "zed" }, true)).toBe("osc9")
     expect(detectTerminalNotificationTransport({ ITERM_SESSION_ID: "w0t0p0" }, true)).toBe("osc9")
     expect(detectTerminalNotificationTransport({ LC_TERMINAL: "iTerm2" }, true)).toBe("osc9")
   })
@@ -331,7 +332,7 @@ describe("buildNotificationCommands", () => {
     expect(buildNotificationCommands("darwin", "pi", 'hello "world"')).toEqual([
       {
         command: "osascript",
-        args: ["-e", 'display notification "hello \\"world\\"" with title "pi" sound name "Glass"'],
+        args: ["-e", 'display notification "hello \\"world\\"" with title "pi"'],
       },
     ])
   })
