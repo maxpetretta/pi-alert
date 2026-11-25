@@ -416,6 +416,7 @@ export function wrapTmuxPassthroughSequence(sequence: string): string {
 }
 
 export function sanitizeTerminalNotificationText(value: string): string {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: Strip terminal control bytes before writing the notification.
   return value.replaceAll(/[\u0000-\u001f\u007f]+/g, " ").trim()
 }
 
@@ -428,7 +429,7 @@ export function sendTerminalBell(writer: TerminalWriter = process.stdout): boole
   return true
 }
 
-async function notifyCurrentPlatform(pi: ExtensionAPI, title: string, message: string): Promise<boolean> {
+function notifyCurrentPlatform(pi: ExtensionAPI, title: string, message: string): Promise<boolean> {
   const commands = buildNotificationCommands(platform(), title, message)
   return execFirstAvailable(pi, commands)
 }
