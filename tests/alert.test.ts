@@ -20,7 +20,7 @@ import {
   sendTerminalNotification,
   summarizeAgentEndMessages,
   wrapTmuxPassthroughSequence,
-} from "./alert"
+} from "../index.ts"
 
 describe("terminal notifications", () => {
   test("detects OSC 777 terminals", () => {
@@ -29,8 +29,9 @@ describe("terminal notifications", () => {
     expect(detectTerminalNotificationTransport({ TERM: "rxvt-unicode-256color" }, true)).toBe("osc777")
   })
 
-  test("detects iTerm2", () => {
+  test("detects iTerm2 and Zed", () => {
     expect(detectTerminalNotificationTransport({ TERM_PROGRAM: "iTerm.app" }, true)).toBe("osc9")
+    expect(detectTerminalNotificationTransport({ TERM_PROGRAM: "zed" }, true)).toBe("osc9")
     expect(detectTerminalNotificationTransport({ ITERM_SESSION_ID: "w0t0p0" }, true)).toBe("osc9")
     expect(detectTerminalNotificationTransport({ LC_TERMINAL: "iTerm2" }, true)).toBe("osc9")
   })
@@ -183,7 +184,22 @@ describe("buildAlertTitle", () => {
   test("formats the title with the project root directory name", () => {
     expect(buildAlertTitle("/Users/max/dev/pi-alert")).toBe("pi — pi-alert")
     expect(buildAlertTitle("/Users/max/dev/pi-alert/")).toBe("pi — pi-alert")
-    expect(buildAlertTitle(undefined)).toBe("pi")
+    expect(buildAlertTitle(undefined)).toBe("pi — pi")
+  })
+
+  test("prepends the session name when provided", () => {
+    expect(buildAlertTitle("/Users/max/dev/pi-alert", "fix-notify-bug")).toBe(
+      "pi-alert · fix-notify-bug",
+    )
+  })
+
+  test("falls back to the project format when the session name is empty or whitespace", () => {
+    expect(buildAlertTitle("/Users/max/dev/pi-alert", "")).toBe("pi — pi-alert")
+    expect(buildAlertTitle("/Users/max/dev/pi-alert", "   ")).toBe("pi — pi-alert")
+  })
+
+  test("uses the session name even when the working directory is missing", () => {
+    expect(buildAlertTitle(undefined, "design-review")).toBe("pi · design-review")
   })
 })
 
@@ -316,7 +332,7 @@ describe("buildNotificationCommands", () => {
     expect(buildNotificationCommands("darwin", "pi", 'hello "world"')).toEqual([
       {
         command: "osascript",
-        args: ["-e", 'display notification "hello \\"world\\"" with title "pi" sound name "Glass"'],
+        args: ["-e", 'display notification "hello \\"world\\"" with title "pi"'],
       },
     ])
   })

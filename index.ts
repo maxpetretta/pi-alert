@@ -1,6 +1,6 @@
 import { platform } from "node:os"
 import { basename } from "node:path"
-import type { AgentEndEvent, ExtensionAPI } from "@mariozechner/pi-coding-agent"
+import type { AgentEndEvent, ExtensionAPI, SessionStartEvent } from "@earendil-works/pi-coding-agent"
 
 const APP_NAME = "pi"
 const FALLBACK_MESSAGE = "Agent finished its turn"
@@ -50,6 +50,15 @@ type AlertRunState = {
 export default function alertExtension(pi: ExtensionAPI) {
   let currentRun: AlertRunState | null = null
 
+  pi.on("session_start", (_event: SessionStartEvent, ctx) => {
+    // Default the session name to the project directory so notification
+    // titles stay meaningful even when the user did not pass --name.
+    if (pi.getSessionName()) return
+    if (!ctx.cwd) return
+    const projectDir = basename(ctx.cwd.replace(/[\\/]+$/, "") || ctx.cwd)
+    if (projectDir) pi.setSessionName(projectDir)
+  })
+
   pi.on("agent_start", () => {
     currentRun = createRunState(Date.now())
   })
@@ -84,7 +93,7 @@ export default function alertExtension(pi: ExtensionAPI) {
     const liveSummary = snapshotRunState(currentRun)
     const fallbackSummary = summarizeAgentEndMessages(event.messages)
     const message = buildAlertMessage(mergeAlertSummaries(liveSummary, fallbackSummary))
-    const title = buildAlertTitle(ctx.cwd)
+    const title = buildAlertTitle(ctx.cwd, pi.getSessionName())
 
     currentRun = null
     await notifyBestAvailable(pi, title, message)
@@ -263,7 +272,7 @@ async function detectTerminalNotificationTarget(
     return directTarget
   }
 
-  if (!isTTY || !env.TMUX) {
+  if (!(isTTY && env.TMUX)) {
     return directTarget
   }
 
@@ -282,13 +291,13 @@ async function detectTerminalNotificationTarget(
   }
 }
 
-async function detectTmuxTerminalNotificationTransport(pi: ExtensionAPI): Promise<TerminalNotificationTransport | null> {
+async function detectTmuxTerminalNotificationTransport(
+  pi: ExtensionAPI,
+): Promise<TerminalNotificationTransport | null> {
   try {
-    const result = await pi.exec(
-      "tmux",
-      ["display-message", "-p", "#{client_termname}\n#{client_termtype}"],
-      { timeout: 1_000 },
-    )
+    const result = await pi.exec("tmux", ["display-message", "-p", "#{client_termname}\n#{client_termtype}"], {
+      timeout: 1_000,
+    })
 
     if (result.code !== 0) {
       return null
@@ -342,7 +351,7 @@ function detectTerminalNotificationTransportFromTerminalMetadata(metadata: {
   }
 
   const termProgram = metadata.termProgram?.toLowerCase()
-  if (termProgram === "iterm.app") {
+  if (termProgram === "iterm.app" || termProgram === "zed") {
     return "osc9"
   }
 
@@ -355,7 +364,7 @@ function detectTerminalNotificationTransportFromTerminalMetadata(metadata: {
     return "osc99"
   }
 
-  if (term.includes("iterm")) {
+  if (term.includes("iterm") || term.includes("zed")) {
     return "osc9"
   }
 
@@ -407,6 +416,7 @@ export function wrapTmuxPassthroughSequence(sequence: string): string {
 }
 
 export function sanitizeTerminalNotificationText(value: string): string {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: Strip terminal control bytes before writing the notification.
   return value.replaceAll(/[\u0000-\u001f\u007f]+/g, " ").trim()
 }
 
@@ -419,7 +429,7 @@ export function sendTerminalBell(writer: TerminalWriter = process.stdout): boole
   return true
 }
 
-async function notifyCurrentPlatform(pi: ExtensionAPI, title: string, message: string): Promise<boolean> {
+function notifyCurrentPlatform(pi: ExtensionAPI, title: string, message: string): Promise<boolean> {
   const commands = buildNotificationCommands(platform(), title, message)
   return execFirstAvailable(pi, commands)
 }
@@ -436,7 +446,7 @@ export function buildNotificationCommands(
           command: "osascript",
           args: [
             "-e",
-            `display notification "${escapeAppleScriptString(message)}" with title "${escapeAppleScriptString(title)}" sound name "Glass"`,
+            `display notification "${escapeAppleScriptString(message)}" with title "${escapeAppleScriptString(title)}"`,
           ],
         },
       ]
@@ -510,14 +520,13 @@ function normalizeToolPath(path: string): string | null {
   return normalizedPath ? normalizedPath : null
 }
 
-export function buildAlertTitle(cwd: string | null | undefined): string {
-  if (!cwd) {
-    return APP_NAME
+export function buildAlertTitle(cwd: string | null | undefined, sessionName?: string): string {
+  const projectDir = cwd ? basename(cwd.replace(/[\\/]+$/, "") || cwd) : undefined
+  const base = projectDir || APP_NAME
+  if (sessionName && sessionName.trim().length > 0) {
+    return `${base} · ${sessionName.trim()}`
   }
-
-  const normalizedCwd = cwd.replace(/[\\/]+$/, "") || cwd
-  const rootDir = basename(normalizedCwd)
-  return rootDir ? `${APP_NAME} — ${rootDir}` : APP_NAME
+  return `${APP_NAME} — ${base}`
 }
 
 export function buildAlertMessage(summary: AlertSummaryInput): string {
